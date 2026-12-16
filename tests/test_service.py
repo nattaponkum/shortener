@@ -23,7 +23,11 @@ def test_create_accepts_http_and_https(service, url):
 #   ใช้ parametrize กับ URL ที่ต้องถูกปฏิเสธ 5 แบบ: "", "example.com",
 #   "ftp://example.com", "javascript:alert(1)" และ "http:/example.com" (ทับตัวเดียว)
 #   แล้วตรวจว่าโยน InvalidUrlError ด้วย with pytest.raises(InvalidUrlError, match="..."):
-
+@pytest.mark.parametrize("url", ["", "example.com", "ftp://example.com",
+                                  "javascript:alert(1)", "http:/example.com","http://example.com"])
+def test_create_rejects_non_http_url(service, url):
+    with pytest.raises(InvalidUrlError, match="http:// หรือ https://"):
+                      service.create(url)
 
 # TODO 4: test_new_code_has_six_allowed_characters
 #   รหัสที่ได้ต้องยาว CODE_LENGTH และทุกตัวอักษรต้องอยู่ใน ALPHABET
