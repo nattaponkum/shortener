@@ -1,4 +1,4 @@
-# แอปลิงก์สั้น (บทที่ 4)
+# แอปลิงก์สั้น (บทที่ 5)
 
 แอปทำงานเหมือนบทที่ 3 ทุกอย่าง สิ่งที่เพิ่มคือ
 
@@ -27,6 +27,12 @@ tests/
 Dockerfile           สูตรสร้าง image แบบ multi-stage (builder → runtime)
 .dockerignore        ไฟล์ที่ไม่ส่งเข้า docker build (.venv, .env, tests, ...)
 compose.yaml         app + redis + named volume redis-data
+Jenkinsfile          ไปป์ไลน์ CI แบบ declarative: Checkout → Lint → Test → Build Image
+jenkins/
+  Dockerfile         image ของ Jenkins LTS + docker CLI + plugin
+  plugins.txt        รายชื่อ plugin (pin เวอร์ชัน)
+  casc.yaml          ค่าตั้งค่า Jenkins แบบ JCasC: user admin, job hello-pipeline และ shortener-ci
+  compose.yaml       รัน Jenkins ที่พอร์ต 18080 (mount docker.sock, volume jenkins_home, repo บนเครื่อง)
 ```
 
 ## ค่าตั้งค่า (env var)
@@ -68,3 +74,38 @@ docker compose down -v              # ลบ volume ด้วย (ข้อม�
 docker image ls shortener:ch04                               # ขนาดควรไม่เกิน 250MB
 docker image inspect -f '{{.Config.User}}' shortener:ch04    # ต้องได้ app ไม่ใช่ค่าว่าง (root)
 ```
+
+## CI ด้วย Jenkins (บทที่ 5)
+
+โค้ดตั้งต้นของ lab: Jenkins พร้อมใช้แล้ว แต่ `Jenkinsfile` ยังเป็นโครงที่แต่ละ stage แค่พิมพ์ข้อความ (TODO 2-10)
+และ `jenkins/casc.yaml` ยังไม่มี job `shortener-ci` (TODO 1) ทำตามใบงาน `lab/ch05.md`
+
+
+```bash
+# ครั้งแรก: ทำโฟลเดอร์นี้เป็น git repo (Jenkins ดึงเฉพาะงานที่ commit แล้วบน branch main)
+git init -b main && git add -A && git commit -m "feat: เริ่ม CI ด้วย Jenkins"
+
+export DOCKER_GID=$(stat -c %g /var/run/docker.sock)   # gid ของ docker.sock ให้ Jenkins สั่ง docker ได้
+export JENKINS_ADMIN_PASSWORD=เปลี่ยนเป็นรหัสของตัวเอง       # ถ้าไม่ตั้ง ค่าเริ่มต้นคือ admin123
+make jenkins-up                                        # หรือ docker compose -f jenkins/compose.yaml up -d --build
+```
+
+เปิด http://localhost:18080 เข้าด้วย `admin` แล้วกด **Build Now** ที่ job `shortener-ci`
+ผลทดสอบดูได้ที่หน้า **Test Result** ของแต่ละ build และได้ image `shortener:<เลข build>-<commit สั้น>`
+
+ใช้ repo บน GitHub แทน repo บนเครื่อง:
+
+```bash
+APP_REPO_URL=https://github.com/<ชื่อบัญชี>/<ชื่อ repo>.git make jenkins-up
+```
+
+ตรวจ Jenkinsfile ก่อน commit ด้วย declarative linter ของ Jenkins (ใช้ API token จากหน้า admin → Security):
+
+```bash
+curl -u admin:<API token> -X POST -F "jenkinsfile=<Jenkinsfile" http://localhost:18080/pipeline-model-converter/validate
+```
+
+หยุด Jenkins: `make jenkins-down` (ประวัติ build ยังอยู่) หรือ `docker compose -f jenkins/compose.yaml down -v` (ลบทั้งหมด)
+
+**ข้อควรระวัง:** Jenkins ที่ mount `/var/run/docker.sock` สั่ง Docker ของเครื่องได้ทุกอย่าง เท่ากับมีสิทธิ์ root บนเครื่อง
+ใช้วิธีนี้เฉพาะเครื่องเรียน/ทดลอง ระบบจริงควรใช้ agent แยกเครื่อง
