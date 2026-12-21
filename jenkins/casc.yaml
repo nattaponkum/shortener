@@ -47,17 +47,17 @@ jobs:
   #   - branch ใช้ '*/${APP_REPO_BRANCH:-main}'
   #   - scriptPath คือ 'Jenkinsfile'
   # โครงให้เติม (ลบ # หน้าบรรทัดแล้วแทน ... ด้วยค่าที่ถูกต้อง):
-  # - script: |
-  #     pipelineJob('shortener-ci') {
-  #       definition {
-  #         cpsScm {
-  #           scm {
-  #             git {
-  #               remote { url('...') }
-  #               branch('...')
-  #             }
-  #           }
-  #           scriptPath('...')
-  #         }
-  #       }
-  #     }
+  - script: |
+      pipelineJob('shortener-ci') {
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('${APP_REPO_URL:-file:///repos/shortener}') }
+                branch('*/${APP_REPO_BRANCH:-main}')
+              }
+            }
+            scriptPath('Jenkinsfile')
+          }
+        }
+      }
