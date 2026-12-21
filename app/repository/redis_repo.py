@@ -10,6 +10,7 @@ from app.repository.base import Link, LinkRepository
 
 KEY_PREFIX = "link:"
 
+
 class RedisLinkRepository(LinkRepository):
     def __init__(self, client: redis.Redis):
         # รับ client จากข้างนอก: แอปจริงส่ง redis.Redis ส่วน test ส่ง fakeredis.FakeRedis
