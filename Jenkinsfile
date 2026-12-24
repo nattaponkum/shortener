@@ -68,16 +68,21 @@ pipeline {
 
         stage('Build Image') {
             steps {
-                // TODO 9: docker build แล้วติด tag ${IMAGE_NAME}:${IMAGE_TAG}
-                echo "จะ build image ${IMAGE_NAME}:${IMAGE_TAG}"
+                sh 'docker build -t ${IMAGE_NAME}:${IMAGE_TAG} .'
             }
         }
+
     }
 
     post {
-        always {
-            echo "จบ build #${env.BUILD_NUMBER}"
+        success {
+            echo "สำเร็จ: ได้ image ${IMAGE_NAME}:${IMAGE_TAG}"
         }
-        // TODO 10: เพิ่ม success และ failure ให้พิมพ์ข้อความแจ้งผลที่บอกได้ว่าได้ image อะไร หรือต้องไปดูตรงไหน
+        failure {
+            echo "ล้มเหลว: build #${BUILD_NUMBER} ไปดู log ของ stage ที่เป็นสีแดง"
+        }
+        always {
+            echo "จบ build #${BUILD_NUMBER} ใช้เวลา ${currentBuild.durationString}"
+        }
     }
 }
