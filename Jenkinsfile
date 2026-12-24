@@ -52,7 +52,7 @@ pipeline {
         stage('Build Image') {
             steps {
                 // TODO 9: docker build แล้วติด tag ${IMAGE_NAME}:${IMAGE_TAG}
-                echo 'จะ build image ${IMAGE_NAME}:${IMAGE_TAG}'
+                echo "จะ build image ${IMAGE_NAME}:${IMAGE_TAG}"
             }
         }
     }
