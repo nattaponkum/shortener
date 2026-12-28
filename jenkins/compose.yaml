@@ -1,22 +1,27 @@
-# Jenkins ใน Docker สำหรับทำ lab บนเครื่อง (รันจากโฟลเดอร์โปรเจกต์)
+# Jenkins + registry ในเครื่อง สำหรับทำ lab บนเครื่อง (รันจากโฟลเดอร์โปรเจกต์)
 #   export DOCKER_GID=$(stat -c %g /var/run/docker.sock)
 #   docker compose -f jenkins/compose.yaml up -d --build      (หรือ make jenkins-up)
 # แล้วเปิด http://localhost:18080 เข้าด้วย admin / รหัสใน JENKINS_ADMIN_PASSWORD
+# registry อยู่ที่ localhost:18500 ดูรายการ image ได้ที่ http://localhost:18500/v2/shortener/tags/list
 
 services:
   jenkins:
     build: .
-    image: ${JENKINS_IMAGE:-shortener-jenkins:ch05}
+    image: ${JENKINS_IMAGE:-shortener-jenkins:ch06}
     ports:
       - "${JENKINS_PORT:-18080}:8080"
     environment:
       JENKINS_ADMIN_ID: ${JENKINS_ADMIN_ID:-admin}
       JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:-admin123}
       JENKINS_URL: http://localhost:${JENKINS_PORT:-18080}/
-      # ที่อยู่ของ repo ที่ job shortener-ci ดึงโค้ด: repo บนเครื่อง (ค่าเริ่มต้น) หรือ URL ของ GitHub
+      # ที่อยู่ของ repo ที่ job shortener (multibranch) ดึงโค้ด: repo บนเครื่อง (ค่าเริ่มต้น) หรือ URL ของ GitHub
       APP_REPO_URL: ${APP_REPO_URL:-file:///repos/shortener}
       APP_REPO_BRANCH: ${APP_REPO_BRANCH:-main}
     # ให้ user jenkins อยู่ในกลุ่มเดียวกับเจ้าของ docker.sock จึงสั่ง docker ได้โดยไม่ต้องเป็น root
+    # ให้ smoke test ใน Jenkins เรียกพอร์ตของแอปบนเครื่องได้ที่ host.docker.internal
+    # (Docker Desktop มีชื่อนี้ให้อยู่แล้ว บรรทัดนี้ทำให้ใช้ได้บน Docker Engine ของ Linux ด้วย)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     group_add:
       - "${DOCKER_GID:?ตั้งค่า DOCKER_GID ก่อน ดูวิธีใน README}"
     volumes:
@@ -25,7 +30,20 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       # โฟลเดอร์โปรเจกต์ (git repo) บนเครื่อง แบบอ่านอย่างเดียว Jenkins เห็นเฉพาะงานที่ commit แล้ว
       - ${APP_REPO_DIR:-..}:/repos/shortener:ro
+    depends_on:
+      - registry
+    restart: unless-stopped
+
+  # registry ในเครื่อง: ที่เก็บ image ที่ผ่าน pipeline แล้ว ทุก environment ดึง image จากที่นี่
+  # Docker ยอมให้ push/pull กับ localhost ได้โดยไม่ต้องมี HTTPS จึงใช้ชื่อ localhost:18500
+  registry:
+    image: registry:3
+    ports:
+      - "18500:5000"
+    volumes:
+      - registry_data:/var/lib/registry
     restart: unless-stopped
 
 volumes:
-  jenkins_home:  # ข้อมูลของ Jenkins (job, ประวัติ build) ลบด้วย docker compose down -v
+  jenkins_home:   # ข้อมูลของ Jenkins (job, ประวัติ build) ลบด้วย docker compose down -v
+  registry_data:  # image ทุกรุ่นใน registry (ใช้ rollback) ลบด้วย docker compose down -v

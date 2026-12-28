@@ -1,0 +1,44 @@
+// job ย้อนกลับ (rollback) — โครงตั้งต้นของ lab บทที่ 6
+// สั่งด้วย "Build with Parameters" ใส่ TAG (เช่น 1-a1b2c3d ดูได้จาก log ของ build เก่า) และเลือก ENV
+pipeline {
+    agent any
+
+    options {
+        timeout(time: 10, unit: 'MINUTES')
+        disableConcurrentBuilds()
+    }
+
+    // parameter ที่ผู้สั่ง build ต้องกรอก Jenkins ส่งให้ shell เป็น env var ชื่อเดียวกัน ($TAG, $ENV)
+    parameters {
+        string(name: 'TAG', defaultValue: '', description: 'tag ของ image ที่จะย้อนกลับไป เช่น 1-a1b2c3d')
+        choice(name: 'ENV', choices: ['staging', 'prod'], description: 'environment ที่จะย้อนกลับ')
+    }
+
+    environment {
+        REGISTRY = 'localhost:18500'
+        APP_HOST = 'host.docker.internal'
+    }
+
+    stages {
+        stage('Check') {
+            steps {
+                // TODO 13: ถ้า params.TAG ว่าง ให้หยุดด้วย error('ต้องใส่ TAG ...')
+                echo "จะย้อน ${params.ENV} กลับไปที่ image ${params.TAG}"
+            }
+        }
+
+        stage('Rollback') {
+            steps {
+                // TODO 14: เรียก sh 'bash scripts/rollback.sh "$TAG" "$ENV"' (single quote ให้ shell อ่านค่าเอง)
+                echo 'TODO: rollback'
+            }
+        }
+
+        stage('Smoke Test') {
+            steps {
+                // TODO 15: เรียก sh 'bash scripts/smoke.sh "$ENV"'
+                echo 'TODO: smoke test หลัง rollback'
+            }
+        }
+    }
+}

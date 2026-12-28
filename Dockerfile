@@ -1,7 +1,7 @@
 # Dockerfile แบบ multi-stage ของแอปลิงก์สั้น
 #   stage 1 (builder): ติดตั้ง dependency ลง venv ที่ /opt/venv
 #   stage 2 (runtime): คัดลอกเฉพาะ venv กับโค้ดแอปมา ไม่มี cache ของ pip และไฟล์ที่ไม่จำเป็น
-# build:  docker build -t shortener:ch04 .
+# build:  docker build --build-arg APP_VERSION=$(cat VERSION) -t shortener:dev .
 
 # ---------- stage 1: builder ----------
 FROM python:3.12-slim AS builder
@@ -12,6 +12,7 @@ RUN /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
 
 # ---------- stage 2: runtime ----------
 FROM python:3.12-slim
+# TODO 3: รับรุ่นของแอปตอน build ด้วย ARG APP_VERSION=dev แล้วฝังเป็น ENV APP_VERSION=$APP_VERSION
 # ไม่เขียนไฟล์ .pyc และพิมพ์ log ออก stdout ทันที (ไม่ค้างใน buffer)
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

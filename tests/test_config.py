@@ -25,3 +25,8 @@ def test_unknown_storage_is_rejected(monkeypatch):
     monkeypatch.setenv("STORAGE", "mongodb")
     with pytest.raises(ValueError, match="STORAGE"):
         load_settings()
+
+
+def test_app_version_from_env(monkeypatch):
+    monkeypatch.setenv("APP_VERSION", "1.1.0")
+    assert load_settings().app_version == "1.1.0"

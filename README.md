@@ -1,6 +1,10 @@
-# แอปลิงก์สั้น (บทที่ 5)
+# แอปลิงก์สั้น (บทที่ 6)
 
-แอปทำงานเหมือนบทที่ 3 ทุกอย่าง สิ่งที่เพิ่มคือ
+โค้ดตั้งต้นของ lab: Jenkins + registry และ job ทั้งหมดพร้อมใช้แล้ว ส่วน CI ของ `Jenkinsfile` ทำงานได้จริง
+แต่ `/version`, `Dockerfile` (APP_VERSION), stage ส่วน CD, `Jenkinsfile.rollback` และ `scripts/deploy.sh`, `smoke.sh`, `rollback.sh`
+ยังเป็น TODO 1-15 ทำตามใบงาน `lab/ch06.md`
+
+แอปต่อยอดจากบทที่ 5 (เดิมมาจากบทที่ 3 และ 4) สิ่งที่มีอยู่แล้วคือ
 
 - เลือกที่เก็บข้อมูลได้ด้วย env var `STORAGE`: `sqlite` (ค่าเริ่มต้น) หรือ `redis`
 - `RedisLinkRepository` เก็บลิงก์ใน Redis โดยไม่ต้องแก้ชั้น api หรือ service เลย
@@ -27,12 +31,21 @@ tests/
 Dockerfile           สูตรสร้าง image แบบ multi-stage (builder → runtime)
 .dockerignore        ไฟล์ที่ไม่ส่งเข้า docker build (.venv, .env, tests, ...)
 compose.yaml         app + redis + named volume redis-data
-Jenkinsfile          ไปป์ไลน์ CI แบบ declarative: Checkout → Lint → Test → Build Image
+VERSION              รุ่นของแอป (เช่น 1.1.0) Jenkins ฝังค่านี้ลงใน image และ /version ตอบค่านี้
+Jenkinsfile          ไปป์ไลน์ CI/CD: Checkout → Lint → Test → Build Image → Push → Deploy Staging
+                     → Smoke Test → รออนุมัติ → Deploy Production (deploy เฉพาะ branch main)
+Jenkinsfile.rollback job rollback แบบ parameter (TAG, ENV)
+scripts/
+  common.sh          ค่าที่ใช้ร่วมกัน: registry, พอร์ตของแต่ละ environment (staging 18601, prod 18602)
+  deploy.sh          deploy image จาก registry ด้วย docker compose -p shortener-<env>
+  smoke.sh           ตรวจ /healthz และ /version หลัง deploy
+  rollback.sh        ตรวจว่ามี image ใน registry แล้ว deploy รุ่นเก่าซ้ำ
 jenkins/
   Dockerfile         image ของ Jenkins LTS + docker CLI + plugin
   plugins.txt        รายชื่อ plugin (pin เวอร์ชัน)
-  casc.yaml          ค่าตั้งค่า Jenkins แบบ JCasC: user admin, job hello-pipeline และ shortener-ci
-  compose.yaml       รัน Jenkins ที่พอร์ต 18080 (mount docker.sock, volume jenkins_home, repo บนเครื่อง)
+  casc.yaml          ค่าตั้งค่า Jenkins แบบ JCasC: user admin, job hello-pipeline, shortener (multibranch)
+                     และ shortener-rollback
+  compose.yaml       Jenkins พอร์ต 18080 + registry (registry:3) พอร์ต 18500
 ```
 
 ## ค่าตั้งค่า (env var)
@@ -44,6 +57,7 @@ jenkins/
 | `DATABASE_PATH` | `links.db` (ใน image คือ `/app/data/links.db`) | ที่อยู่ไฟล์ SQLite |
 | `REDIS_URL` | `redis://localhost:6379/0` | ที่อยู่ของ Redis |
 | `LOG_LEVEL` | `INFO` | ระดับ log ขั้นต่ำ (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
+| `APP_VERSION` | `dev` | รุ่นของแอปที่ `/version` ตอบ (ใน image ตั้งจาก `--build-arg APP_VERSION`) |
 
 ## รันบนเครื่องแบบเดิม (ไม่ใช้ Docker)
 
@@ -86,7 +100,8 @@ export JENKINS_ADMIN_PASSWORD=เปลี่ยนเป็นรหัสข�
 make jenkins-up                                        # หรือ docker compose -f jenkins/compose.yaml up -d --build
 ```
 
-เปิด http://localhost:18080 เข้าด้วย `admin` แล้วกด **Build Now** ที่ job `shortener-ci`
+เปิด http://localhost:18080 เข้าด้วย `admin` แล้วกด **Scan Multibranch Pipeline Now** ที่ job `shortener`
+Jenkins จะสร้าง job ย่อยของแต่ละ branch (เช่น `shortener » main`) และ build ให้เอง
 ผลทดสอบดูได้ที่หน้า **Test Result** ของแต่ละ build และได้ image `shortener:<เลข build>-<commit สั้น>`
 
 ใช้ repo บน GitHub แทน repo บนเครื่อง:
@@ -105,3 +120,26 @@ curl -u admin:<API token> -X POST -F "jenkinsfile=<Jenkinsfile" http://localhost
 
 **ข้อควรระวัง:** Jenkins ที่ mount `/var/run/docker.sock` สั่ง Docker ของเครื่องได้ทุกอย่าง เท่ากับมีสิทธิ์ root บนเครื่อง
 ใช้วิธีนี้เฉพาะเครื่องเรียน/ทดลอง ระบบจริงควรใช้ agent แยกเครื่อง
+
+## CD: registry, staging, production และ rollback (บทที่ 6)
+
+`make jenkins-up` เปิด registry ในเครื่อง (`localhost:18500`) คู่กับ Jenkins ด้วย
+build ของ branch `main` จะ push image เข้า registry → deploy ขึ้น staging → smoke test → **หยุดรอคนกดอนุมัติ** → deploy ขึ้น production
+branch อื่นหยุดที่ Push (ไม่ deploy)
+
+| environment | โปรเจกต์ของ compose | URL |
+|---|---|---|
+| staging | `shortener-staging` | http://localhost:18601 |
+| production | `shortener-prod` | http://localhost:18602 |
+
+```bash
+make versions      # ดูว่าแต่ละ environment รันรุ่นไหน เช่น staging: {"version":"1.1.0"}
+make registry-ls   # ดู tag ของ image ใน registry (tag ที่ใช้ rollback ได้)
+```
+
+ออกรุ่นใหม่: แก้ `VERSION` แล้ว commit บน `main` จากนั้นกด **Scan Multibranch Pipeline Now** ที่ job `shortener` และกด **อนุมัติ** ที่ stage Deploy Production
+
+ย้อนกลับ: เปิด job `shortener-rollback` → **Build with Parameters** ใส่ `TAG` ของ image รุ่นเก่า (เช่น `1-a1b2c3d`) และเลือก `ENV`
+หรือรันเองบนเครื่อง: `bash scripts/rollback.sh 1-a1b2c3d prod`
+
+เก็บกวาด: `make envs-down` (ลบ staging และ production) แล้ว `docker compose -f jenkins/compose.yaml down -v` (ลบ Jenkins และ registry)

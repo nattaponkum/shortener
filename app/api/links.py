@@ -1,8 +1,8 @@
-"""endpoint ของ REST API: /healthz และ /api/links"""
+"""endpoint ของ REST API: /healthz, /version และ /api/links"""
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -26,6 +26,12 @@ def healthz(service: LinkService = Depends(get_service)):
         log.error("ตรวจฐานข้อมูลไม่ผ่าน", extra={"error": str(exc)})
         return JSONResponse(status_code=503, content={"status": "error", "database": "ใช้งานไม่ได้"})
     return {"status": "ok", "database": "ok"}
+
+
+@router.get("/version")
+def version(request: Request):
+    """บอกว่าแอปที่รันอยู่เป็นรุ่นไหน (จาก env var APP_VERSION) ใช้ตรวจหลัง deploy และ rollback"""
+    return {"version": request.app.state.version}
 
 
 @router.post("/api/links", status_code=201)

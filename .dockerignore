@@ -16,3 +16,6 @@ compose.yaml
 reports/
 jenkins/
 Jenkinsfile
+Jenkinsfile.rollback
+scripts/
+VERSION

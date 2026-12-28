@@ -1,4 +1,5 @@
-# คำสั่งลัดของโปรเจกต์ ใช้ใน WSL:  make install / run / lint / test / clean และ make image / up / down / logs (Docker)
+# คำสั่งลัดของโปรเจกต์ ใช้ใน WSL:  make install / run / lint / test / clean, make image / up / down / logs (Docker)
+# make jenkins-up / jenkins-down (Jenkins + registry) และ make versions / registry-ls / envs-down (CD)
 # ค่าใน .env (ถ้ามี) จะถูกอ่านและส่งต่อเป็น env var ให้แอป
 
 VENV ?= .venv
@@ -61,3 +62,18 @@ jenkins-down:  ## หยุด Jenkins (ข้อมูล job/ประวั�
 
 jenkins-logs:  ## ดู log ของ Jenkins (Ctrl+C เพื่อออก)
 	$(JENKINS_COMPOSE) logs -f jenkins
+
+# ---------- บทที่ 6: CD (registry, staging, production) ----------
+# staging = โปรเจกต์ shortener-staging พอร์ต 18601, production = shortener-prod พอร์ต 18602 (ดู scripts/common.sh)
+.PHONY: registry-ls versions envs-down
+
+registry-ls:  ## ดูรายการ tag ของ image shortener ใน registry ในเครื่อง
+	@curl -s http://localhost:18500/v2/shortener/tags/list; echo
+
+versions:  ## ดูว่า staging และ production รันรุ่นไหนอยู่
+	@echo "staging: $$(curl -s localhost:18601/version)"
+	@echo "prod:    $$(curl -s localhost:18602/version)"
+
+envs-down:  ## ลบ staging และ production ทั้งหมด (container + volume ของ Redis)
+	docker compose -p shortener-staging -f compose.yaml down -v
+	docker compose -p shortener-prod -f compose.yaml down -v

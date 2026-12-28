@@ -42,13 +42,47 @@ jobs:
           }
         }
       }
-  # TODO 1: เพิ่ม job ชื่อ shortener-ci แบบ pipelineJob ที่ดึง Jenkinsfile จาก git repo (cpsScm)
-  #   - url ของ repo ใช้ค่า ${APP_REPO_URL:-file:///repos/shortener} (repo บนเครื่อง หรือ URL ของ GitHub)
-  #   - branch ใช้ '*/${APP_REPO_BRANCH:-main}'
-  #   - scriptPath คือ 'Jenkinsfile'
-  # โครงให้เติม (ลบ # หน้าบรรทัดแล้วแทน ... ด้วยค่าที่ถูกต้อง):
+  # job CI/CD ของแอปลิงก์สั้นแบบ multibranch: Jenkins สแกน repo แล้วสร้าง job ย่อยให้ทุก branch ที่มี Jenkinsfile
+  # เช่น shortener/main และ shortener/feature-x ใน Jenkinsfile จึงใช้ when { branch 'main' } แยกงาน deploy ได้
+  # APP_REPO_URL เป็นได้ทั้ง URL ของ GitHub หรือ file:///repos/shortener (repo บนเครื่องที่ mount เข้ามา)
+  # หลัง commit ใหม่ให้กด "Scan Multibranch Pipeline Now" (Jenkins build ให้เฉพาะ branch ที่มี commit ใหม่)
   - script: |
-      pipelineJob('shortener-ci') {
+      multibranchPipelineJob('shortener') {
+        description('CI/CD ของแอปลิงก์สั้น: ทุก branch ได้ CI ส่วน main ได้ deploy staging และ production ด้วย')
+        branchSources {
+          branchSource {
+            source {
+              git {
+                id('shortener-repo')
+                remote('${APP_REPO_URL:-file:///repos/shortener}')
+                traits {
+                  gitBranchDiscovery()
+                }
+              }
+            }
+          }
+        }
+        factory {
+          workflowBranchProjectFactory {
+            scriptPath('Jenkinsfile')
+          }
+        }
+        orphanedItemStrategy {
+          discardOldItems {
+            numToKeep(5)
+          }
+        }
+      }
+  # job rollback: สั่งเองเมื่อ production มีปัญหา เลือก tag ของ image รุ่นเก่าและ environment
+  # ประกาศ parameter ไว้ที่นี่ด้วย จึงกด "Build with Parameters" ได้ตั้งแต่ครั้งแรก
+  # (ถ้ามีแค่ใน Jenkinsfile.rollback, Jenkins จะรู้จัก parameter หลัง build ครั้งแรกเท่านั้น)
+  - script: |
+      pipelineJob('shortener-rollback') {
+        description('ย้อน staging หรือ production กลับไปใช้ image รุ่นเก่าจาก registry')
+        parameters {
+          stringParam('TAG', '', 'tag ของ image ที่จะย้อนกลับไป เช่น 1-a1b2c3d')
+          choiceParam('ENV', ['staging', 'prod'], 'environment ที่จะย้อนกลับ')
+        }
         definition {
           cpsScm {
             scm {
@@ -57,7 +91,7 @@ jobs:
                 branch('*/${APP_REPO_BRANCH:-main}')
               }
             }
-            scriptPath('Jenkinsfile')
+            scriptPath('Jenkinsfile.rollback')
             lightweight(true)
           }
         }

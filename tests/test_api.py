@@ -62,3 +62,10 @@ def test_link_info(client):
 def test_unknown_code_is_404(client):
     assert client.get("/api/links/nope00").status_code == 404
     assert client.get("/nope00", follow_redirects=False).status_code == 404
+
+
+def test_version_default_is_dev(client):
+    # ไม่ได้ตั้ง APP_VERSION (รันบนเครื่องนักพัฒนา) ต้องได้ dev
+    res = client.get("/version")
+    assert res.status_code == 200
+    assert res.json() == {"version": "dev"}

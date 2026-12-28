@@ -38,6 +38,7 @@ def create_app() -> FastAPI:
     repo = create_repository(settings)
     app = FastAPI(title="ลิงก์สั้น")
     app.state.service = LinkService(repo, settings.base_url)
+    app.state.version = settings.app_version  # /version ตอบค่านี้
 
     # ลำดับสำคัญ: web มี /{code} ที่จับทุก path จึงต้องมาหลังสุด
     app.include_router(links.router)
@@ -61,7 +62,11 @@ def create_app() -> FastAPI:
 
     log.info(
         "แอปพร้อมทำงาน",
-        extra={"base_url": settings.base_url, "storage": settings.storage},
+        extra={
+            "base_url": settings.base_url,
+            "storage": settings.storage,
+            "version": settings.app_version,
+        },
     )
     return app
 

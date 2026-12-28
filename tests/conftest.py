@@ -44,5 +44,6 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("STORAGE", "sqlite")
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "api.db"))
     monkeypatch.setenv("BASE_URL", BASE_URL)
+    monkeypatch.delenv("APP_VERSION", raising=False)  # /version ต้องได้ค่าเริ่มต้น dev
     with TestClient(create_app()) as c:
         yield c

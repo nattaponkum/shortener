@@ -17,6 +17,7 @@ class Settings:
     log_level: str  # ระดับ log ขั้นต่ำที่จะพิมพ์ออกมา
     storage: str  # ที่เก็บข้อมูล: sqlite หรือ redis
     redis_url: str  # ที่อยู่ของ Redis (ใช้เมื่อ STORAGE=redis)
+    app_version: str  # รุ่นของแอป ตั้งตอน build image (ค่าเริ่มต้น dev = รันบนเครื่องนักพัฒนา)
 
 
 def load_settings() -> Settings:
@@ -33,4 +34,5 @@ def load_settings() -> Settings:
         log_level=log_level,
         storage=storage,
         redis_url=os.getenv("REDIS_URL", "redis://localhost:6379/0"),
+        app_version=os.getenv("APP_VERSION", "dev"),
     )
