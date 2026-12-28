@@ -25,9 +25,10 @@ pipeline {
                     def scmVars = checkout scm
                     env.GIT_SHORT = scmVars.GIT_COMMIT.substring(0, 7)
                     env.IMAGE_TAG = "${env.BUILD_NUMBER}-${env.GIT_SHORT}"
-                    // TODO 4: อ่านรุ่นของแอปจากไฟล์ VERSION เก็บไว้ใน env.APP_VERSION (readFile(...).trim())
+                    // รุ่นของแอปจากไฟล์ VERSION (trim ตัด newline ท้ายไฟล์ออก) ใช้ต่อใน Build Image และ Smoke Test
+                    env.APP_VERSION = readFile('VERSION').trim()
                 }
-                echo "branch ${env.BRANCH_NAME}: จะ build image ${IMAGE_NAME}:${IMAGE_TAG}"
+                echo "branch ${env.BRANCH_NAME}: จะ build รุ่น ${APP_VERSION} เป็น image ${IMAGE_NAME}:${IMAGE_TAG}"
             }
         }
 
@@ -68,8 +69,9 @@ pipeline {
 
         stage('Build Image') {
             steps {
-                // TODO 5: ส่งรุ่นของแอปเข้า docker build ด้วย --build-arg APP_VERSION=${APP_VERSION}
-                sh 'docker build -t ${IMAGE_NAME}:${IMAGE_TAG} .'
+                // TODO 5: ส่งรุ่นของแอปเข้า docker build --build-arg APP_VERSION=${APP_VERSION}
+                // sh 'docker build -t ${IMAGE_NAME}:${IMAGE_TAG} .'
+                sh `docker build -q --build-arg APP_VERSION=${APP_VERSION} -t ${IMAGE_NAME}:${IMAGE_TAG} .`
             }
         }
 

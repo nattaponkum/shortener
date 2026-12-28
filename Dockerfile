@@ -12,7 +12,6 @@ RUN /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
 
 # ---------- stage 2: runtime ----------
 FROM python:3.12-slim
-# TODO 3: รับรุ่นของแอปตอน build ด้วย ARG APP_VERSION=dev แล้วฝังเป็น ENV APP_VERSION=$APP_VERSION
 # ไม่เขียนไฟล์ .pyc และพิมพ์ log ออก stdout ทันที (ไม่ค้างใน buffer)
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -25,6 +24,10 @@ WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY app/ ./app/
 USER app
+# รับรุ่นของแอปตอน build (--build-arg APP_VERSION=...) ไม่ส่งมาจะเป็น dev แล้วฝังเป็น env var ให้แอปอ่านตอนรัน
+# วางไว้ท้าย ๆ เพราะค่า ARG ที่เปลี่ยนทุกรุ่นจะทำให้ RUN หลังจากนี้ใช้ cache ไม่ได้ (useradd ด้านบนจึงยังใช้ cache ได้)
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 EXPOSE 8000
 # Docker เรียก /healthz ทุก 10 วินาที ถ้าล้ม 3 ครั้งติดกันสถานะจะเป็น unhealthy
 # ใช้ python ที่มีอยู่แล้วใน image แทน curl (python:3.12-slim ไม่มี curl)
