@@ -71,7 +71,7 @@ pipeline {
             steps {
                 // TODO 5: ส่งรุ่นของแอปเข้า docker build --build-arg APP_VERSION=${APP_VERSION}
                 // sh 'docker build -t ${IMAGE_NAME}:${IMAGE_TAG} .'
-                sh `docker build -q --build-arg APP_VERSION=${APP_VERSION} -t ${IMAGE_NAME}:${IMAGE_TAG} .`
+                sh 'docker build -q --build-arg APP_VERSION=${APP_VERSION} -t ${IMAGE_NAME}:${IMAGE_TAG} .'
             }
         }
 
