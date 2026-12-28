@@ -70,7 +70,6 @@ pipeline {
         stage('Build Image') {
             steps {
                 // TODO 5: ส่งรุ่นของแอปเข้า docker build --build-arg APP_VERSION=${APP_VERSION}
-                // sh 'docker build -t ${IMAGE_NAME}:${IMAGE_TAG} .'
                 sh 'docker build -q --build-arg APP_VERSION=${APP_VERSION} -t ${IMAGE_NAME}:${IMAGE_TAG} .'
             }
         }
@@ -78,7 +77,10 @@ pipeline {
         stage('Push') {
             steps {
                 // TODO 6: docker tag ${IMAGE_NAME}:${IMAGE_TAG} เป็น ${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG} แล้ว docker push
-                echo 'TODO: push image เข้า registry'
+                sh '''
+                    docker tag ${IMAGE_NAME}:${IMAGE_TAG} ${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}
+                    docker push ${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}
+                '''
             }
         }
 
