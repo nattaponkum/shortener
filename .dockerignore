@@ -13,3 +13,6 @@ htmlcov/
 tests/
 Dockerfile
 compose.yaml
+reports/
+jenkins/
+Jenkinsfile
